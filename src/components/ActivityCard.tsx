@@ -1,25 +1,65 @@
 import Link from 'next/link';
+import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 
-export type ActivityCardData = {
+export type ActivityItem = {
   id: number | string;
   slug: string;
   name: string;
   category?: string | null;
   tone?: string | null;
+  requiresRegistration?: boolean;
   imageUrl?: string | null;
   photoUrl?: string | null;
   coverUrl?: string | null;
-  requiresRegistration?: boolean;
+  photos?: Array<string | { url?: string | null }> | string | null;
+  images?: Array<string | { url?: string | null }> | string | null;
 };
 
-export function ActivityCard({ activity }: { activity: ActivityCardData }) {
-  const imageSrc =
-    activity.imageUrl?.trim() ||
-    activity.photoUrl?.trim() ||
-    activity.coverUrl?.trim() ||
-    '';
+export function extractActivityPhotos(activity: ActivityItem): string[] {
+  const urls: string[] = [];
 
-  const bgTone = activity.tone?.trim() || '#E6E9F8';
+  const pushCandidate = (val: unknown) => {
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed && !urls.includes(trimmed)) urls.push(trimmed);
+    } else if (val && typeof val === 'object' && 'url' in val) {
+      const rawUrl = (val as { url?: unknown }).url;
+      if (typeof rawUrl === 'string' && rawUrl.trim() && !urls.includes(rawUrl.trim())) {
+        urls.push(rawUrl.trim());
+      }
+    }
+  };
+
+  const parseList = (raw: unknown) => {
+    if (Array.isArray(raw)) {
+      raw.forEach(pushCandidate);
+    } else if (typeof raw === 'string' && raw.trim()) {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed) as unknown[];
+          if (Array.isArray(parsed)) parsed.forEach(pushCandidate);
+        } catch {
+          pushCandidate(trimmed);
+        }
+      } else {
+        pushCandidate(trimmed);
+      }
+    }
+  };
+
+  pushCandidate(activity.imageUrl);
+  pushCandidate(activity.photoUrl);
+  pushCandidate(activity.coverUrl);
+  parseList(activity.photos);
+  parseList(activity.images);
+
+  return urls;
+}
+
+export function ActivityCard({ activity }: { activity: ActivityItem }) {
+  const photos = extractActivityPhotos(activity);
+  const coverUrl = photos[0] ?? '';
 
   return (
     <Link
@@ -35,43 +75,12 @@ export function ActivityCard({ activity }: { activity: ActivityCardData }) {
         textDecoration: 'none',
       }}
     >
-      <div
-        style={{
-          position: 'relative',
-          height: 170,
-          width: '100%',
-          background: bgTone,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}
-      >
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={activity.name}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              display: 'block',
-            }}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            style={{
-              fontSize: 32,
-              fontWeight: 500,
-              color: '#0F6B43',
-              lineHeight: 1,
-            }}
-          >
-            +
-          </span>
-        )}
-      </div>
+      <PhotoPlaceholder
+        src={coverUrl}
+        alt={activity.name}
+        tone={activity.tone || '#E6E9F8'}
+        height={170}
+      />
 
       <div style={{ padding: '14px 16px 16px', minWidth: 0 }}>
         <div

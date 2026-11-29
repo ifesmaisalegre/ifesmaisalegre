@@ -1,12 +1,75 @@
-/** Espaço reservado para foto. TODO(front): trocar por <Image> quando houver fotos reais. */
-export function PhotoPlaceholder({ tone, ratio = '4/3' }: { tone: string; ratio?: string }) {
+'use client';
+
+import { useState } from 'react';
+import { Logo } from '@/components/Logo';
+
+type PhotoPlaceholderProps = {
+  src?: string | null;
+  alt: string;
+  tone?: string | null;
+  height?: number;
+};
+
+export function PhotoPlaceholder({
+  src,
+  alt,
+  tone = '#E6E9F8',
+  height = 170,
+}: PhotoPlaceholderProps) {
+  const [imgError, setImgError] = useState(false);
+  const cleanSrc = typeof src === 'string' ? src.trim() : '';
+  const showPhoto = Boolean(cleanSrc) && !imgError;
+
   return (
-    <div className="tile" style={{ aspectRatio: ratio, borderRadius: 10, background: tone }}>
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#3C4741" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Espaço da foto">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <circle cx="9" cy="10" r="1.8" />
-        <path d="M21 16l-5-5-8 9" />
-      </svg>
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height,
+        background: tone || '#E6E9F8',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}
+    >
+      {showPhoto ? (
+        <img
+          src={cleanSrc}
+          alt={alt}
+          onError={() => setImgError(true)}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            display: 'block',
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            opacity: 0.9,
+          }}
+        >
+          <Logo size={36} label={alt} />
+          <span
+            aria-hidden="true"
+            style={{
+              fontSize: 18,
+              fontWeight: 700,
+              color: '#0F6B43',
+              lineHeight: 1,
+            }}
+          >
+            +
+          </span>
+        </div>
+      )}
     </div>
   );
 }
