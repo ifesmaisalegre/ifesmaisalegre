@@ -16,22 +16,73 @@ async function isDocenteAutorizado(): Promise<boolean> {
     const email = session?.user?.email?.trim().toLowerCase() ?? '';
     if (!email) return false;
 
-    const res = await pool.query<{ active: boolean }>(
-      `SELECT active FROM "Docente" WHERE LOWER(email) = $1 LIMIT 1`,
-      [email]
-    );
-    return res.rows.length > 0 && Boolean(res.rows[0].active);
+    const docenteTables = ['Docente', 'docente'];
+    for (const tbl of docenteTables) {
+      try {
+        const res = await pool.query<{ active?: boolean | null }>(
+          `SELECT * FROM "${tbl}" WHERE LOWER(email) = $1 LIMIT 1`,
+          [email]
+        );
+        if (res.rows.length > 0) {
+          const row = res.rows[0] as Record<string, unknown>;
+          if (typeof row.active === 'boolean') return row.active;
+          if (typeof row.ativo === 'boolean') return row.ativo;
+          return true;
+        }
+      } catch {
+        // tenta próximo nome de tabela
+      }
+    }
+    return false;
   } catch {
     return false;
   }
 }
 
-async function garantirColunasFotos() {
-  await pool.query(`
-    ALTER TABLE "Atividade"
-    ADD COLUMN IF NOT EXISTS "imageUrl" TEXT,
-    ADD COLUMN IF NOT EXISTS "photos" JSONB NOT NULL DEFAULT '[]'::jsonb;
-  `);
+async function resolverTabelaAtividades(): Promise<{
+  tableName: string;
+  columns: Set<string>;
+}> {
+  const candidates = ['Atividade', 'atividade', 'Activity', 'activity'];
+
+  for (const name of candidates) {
+    const res = await pool.query<{ column_name: string }>(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = $1`,
+      [name]
+    );
+    if (res.rows.length > 0) {
+      return {
+        tableName: name,
+        columns: new Set(res.rows.map((r) => r.column_name)),
+      };
+    }
+  }
+
+  throw new Error('Tabela de atividades não encontrada no schema public.');
+}
+
+async function garantirColunasFotos(tableName: string, columns: Set<string>) {
+  const imageCol = columns.has('image_url') && !columns.has('imageUrl')
+    ? 'image_url'
+    : 'imageUrl';
+
+  if (!columns.has(imageCol)) {
+    await pool.query(
+      `ALTER TABLE "${tableName}" ADD COLUMN IF NOT EXISTS "${imageCol}" TEXT`
+    );
+    columns.add(imageCol);
+  }
+
+  if (!columns.has('photos')) {
+    await pool.query(
+      `ALTER TABLE "${tableName}" ADD COLUMN IF NOT EXISTS "photos" JSONB NOT NULL DEFAULT '[]'::jsonb`
+    );
+    columns.add('photos');
+  }
+
+  return imageCol;
 }
 
 function normalizarFotos(raw: unknown, fallbackUrl?: unknown): string[] {
@@ -71,15 +122,15 @@ function normalizarFotos(raw: unknown, fallbackUrl?: unknown): string[] {
 
 export async function GET() {
   try {
-    await garantirColunasFotos();
-    const res = await pool.query(
-      `SELECT * FROM "Atividade" ORDER BY id ASC`
-    );
+    const { tableName, columns } = await resolverTabelaAtividades();
+    await garantirColunasFotos(tableName, columns);
+    const res = await pool.query(`SELECT * FROM "${tableName}" ORDER BY id ASC`);
     return NextResponse.json({ atividades: res.rows });
   } catch (err) {
     console.error('Erro GET /api/docente/atividades:', err);
+    const detail = err instanceof Error ? err.message : 'Erro desconhecido';
     return NextResponse.json(
-      { error: 'Não foi possível carregar as atividades.' },
+      { error: `Não foi possível carregar as atividades: ${detail}` },
       { status: 500 }
     );
   }
@@ -95,7 +146,8 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    await garantirColunasFotos();
+    const { tableName, columns } = await resolverTabelaAtividades();
+    const imageCol = await garantirColunasFotos(tableName, columns);
 
     const body = (await request.json()) as {
       id?: number | string;
@@ -131,39 +183,62 @@ export async function PATCH(request: NextRequest) {
     let idx = 1;
 
     if (typeof body.name === 'string' && body.name.trim()) {
-      sets.push(`name = $${idx++}`);
-      params.push(body.name.trim());
-    }
-    if (typeof body.category === 'string' && body.category.trim()) {
-      sets.push(`category = $${idx++}`);
-      params.push(body.category.trim());
-    }
-    if (typeof body.tone === 'string' && body.tone.trim()) {
-      sets.push(`tone = $${idx++}`);
-      params.push(body.tone.trim());
-    }
-    if (typeof body.requiresRegistration === 'boolean') {
-      sets.push(`"requiresRegistration" = $${idx++}`);
-      params.push(body.requiresRegistration);
+      const nameCol = columns.has('name') ? 'name' : columns.has('nome') ? 'nome' : null;
+      if (nameCol) {
+        sets.push(`"${nameCol}" = $${idx++}`);
+        params.push(body.name.trim());
+      }
     }
 
-    sets.push(`"imageUrl" = $${idx++}`);
+    if (typeof body.category === 'string' && body.category.trim()) {
+      const catCol = columns.has('category')
+        ? 'category'
+        : columns.has('categoria')
+          ? 'categoria'
+          : null;
+      if (catCol) {
+        sets.push(`"${catCol}" = $${idx++}`);
+        params.push(body.category.trim());
+      }
+    }
+
+    if (typeof body.tone === 'string' && body.tone.trim()) {
+      const toneCol = columns.has('tone') ? 'tone' : columns.has('cor') ? 'cor' : null;
+      if (toneCol) {
+        sets.push(`"${toneCol}" = $${idx++}`);
+        params.push(body.tone.trim());
+      }
+    }
+
+    if (typeof body.requiresRegistration === 'boolean') {
+      const reqCol = columns.has('requiresRegistration')
+        ? 'requiresRegistration'
+        : columns.has('requires_registration')
+          ? 'requires_registration'
+          : null;
+      if (reqCol) {
+        sets.push(`"${reqCol}" = $${idx++}`);
+        params.push(body.requiresRegistration);
+      }
+    }
+
+    sets.push(`"${imageCol}" = $${idx++}`);
     params.push(capaUrl);
 
     sets.push(`"photos" = $${idx++}::jsonb`);
     params.push(JSON.stringify(fotosLista));
 
     let whereClause = '';
-    if (slug) {
-      whereClause = `WHERE slug = $${idx++}`;
+    if (slug && columns.has('slug')) {
+      whereClause = `WHERE "slug" = $${idx++}`;
       params.push(slug);
     } else {
-      whereClause = `WHERE id = $${idx++}`;
-      params.push(id);
+      whereClause = `WHERE "id"::text = $${idx++}`;
+      params.push(String(id));
     }
 
     const query = `
-      UPDATE "Atividade"
+      UPDATE "${tableName}"
       SET ${sets.join(', ')}
       ${whereClause}
       RETURNING *
@@ -186,8 +261,9 @@ export async function PATCH(request: NextRequest) {
     });
   } catch (err) {
     console.error('Erro PATCH /api/docente/atividades:', err);
+    const detail = err instanceof Error ? err.message : 'Erro desconhecido';
     return NextResponse.json(
-      { error: 'Não foi possível guardar a atividade na base de dados.' },
+      { error: `Não foi possível guardar a atividade na base de dados: ${detail}` },
       { status: 500 }
     );
   }
