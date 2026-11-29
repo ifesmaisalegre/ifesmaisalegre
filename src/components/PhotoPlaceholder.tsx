@@ -5,14 +5,14 @@ import { Logo } from '@/components/Logo';
 
 type PhotoPlaceholderProps = {
   src?: string | null;
-  alt: string;
+  alt?: string;
   tone?: string | null;
   height?: number;
 };
 
 export function PhotoPlaceholder({
   src,
-  alt,
+  alt = 'Imagem da atividade',
   tone = '#E6E9F8',
   height = 170,
 }: PhotoPlaceholderProps) {
