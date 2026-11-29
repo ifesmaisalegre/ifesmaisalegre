@@ -5,6 +5,7 @@ import { Hero } from '@/components/Hero';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { RegistrationForm } from '@/components/RegistrationForm';
 import { getActivityBySlugFromDb } from '@/lib/queries';
+import { resolveActivityDescription } from '@/lib/activityTexts';
 import { extractActivityPhotos, type ActivityItem } from '@/components/ActivityCard';
 
 export const dynamic = 'force-dynamic';
@@ -19,9 +20,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!activity) {
     return { title: 'Atividade não encontrada' };
   }
+  const description = resolveActivityDescription({
+    slug: activity.slug,
+    name: activity.name,
+    fallback: activity.description,
+  });
   return {
     title: activity.name,
-    description: activity.description || `Detalhes da atividade ${activity.name}`,
+    description: description || `Detalhes da atividade ${activity.name}`,
   };
 }
 
@@ -32,6 +38,12 @@ export default async function AtividadeDetalhePage({ params }: PageProps) {
   if (!activity) {
     notFound();
   }
+
+  const description = resolveActivityDescription({
+    slug: activity.slug,
+    name: activity.name,
+    fallback: activity.description,
+  });
 
   const photos = extractActivityPhotos(activity as unknown as ActivityItem);
   const gallerySlots = photos.length > 0 ? photos : [null];
@@ -45,7 +57,7 @@ export default async function AtividadeDetalhePage({ params }: PageProps) {
       <Hero
         eyebrow={activity.category || 'Atividade'}
         title={activity.name}
-        subtitle={activity.description || undefined}
+        subtitle={description || undefined}
       />
 
       <div

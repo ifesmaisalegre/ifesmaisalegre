@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 import { db } from '@/prisma/db';
+import { resolveActivityDescription } from './activityTexts';
 import type { Activity, Aviso, Day, GalleryPhoto, Inscricao, Monitoria } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,13 +76,19 @@ export async function getActivitiesFromDb(): Promise<Activity[]> {
         r.photos ?? r.images,
         r.imageUrl ?? r.image_url ?? r.photoUrl ?? r.coverUrl
       );
+      const slug = String(r.slug ?? '');
+      const name = String(r.name ?? '');
 
       return {
         id: Number(r.id ?? idx + 1),
-        slug: String(r.slug ?? ''),
-        name: String(r.name ?? ''),
+        slug,
+        name,
         category: String(r.category ?? 'Outra') as Activity['category'],
-        description: String(r.description ?? ''),
+        description: resolveActivityDescription({
+          slug,
+          name,
+          fallback: String(r.description ?? ''),
+        }),
         days: parseDays(r.days),
         start: String(r.start ?? ''),
         end: String(r.end ?? ''),
