@@ -4,106 +4,161 @@ import { notFound } from 'next/navigation';
 import { Hero } from '@/components/Hero';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { RegistrationForm } from '@/components/RegistrationForm';
-import { getActivitiesFromDb, getActivityBySlugFromDb } from '@/lib/queries';
-import { fmtDays, fmtRange } from '@/lib/format';
+import { getActivityBySlugFromDb } from '@/lib/queries';
+import { extractActivityPhotos, type ActivityItem } from '@/components/ActivityCard';
 
 export const dynamic = 'force-dynamic';
 
-type Props = { params: Promise<{ slug: string }> };
+type PageProps = {
+  params: Promise<{ slug: string }>;
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const a = await getActivityBySlugFromDb(slug);
-  return { title: a?.name ?? 'Atividade' };
+  const activity = await getActivityBySlugFromDb(slug);
+  if (!activity) {
+    return { title: 'Atividade não encontrada' };
+  }
+  return {
+    title: activity.name,
+    description: activity.description || `Detalhes da atividade ${activity.name}`,
+  };
 }
 
-export default async function AtividadePage({ params }: Props) {
+export default async function AtividadeDetalhePage({ params }: PageProps) {
   const { slug } = await params;
-  const a = await getActivityBySlugFromDb(slug);
-  if (!a || a.slug === 'monitorias') notFound();
+  const activity = await getActivityBySlugFromDb(slug);
 
-  const allActivities = await getActivitiesFromDb();
-  const needs = a.signup !== 'nao';
-  const info = [
-    { label: 'Dia(s)', value: fmtDays(a.days) },
-    { label: 'Horário', value: fmtRange(a.start, a.end) },
-    { label: 'Local', value: a.place },
-    { label: 'Docente responsável', value: a.responsible || 'A definir' },
-    ...(needs ? [{ label: 'Vagas', value: a.spots || 'A definir' }] : []),
-    { label: 'Inscrição prévia', value: needs ? 'Obrigatória' : 'Não é necessária' },
-    { label: 'Quem pode participar', value: a.audience },
-  ];
-  const others = allActivities.filter((o) => o.slug !== a.slug && o.status !== 'Inativa');
-  const inscriptionsOpen = a.status === 'Inscrições abertas';
+  if (!activity) {
+    notFound();
+  }
+
+  const photos = extractActivityPhotos(activity as unknown as ActivityItem);
+  const gallerySlots = photos.length > 0 ? photos : [null];
+  const requiresRegistration =
+    'requiresRegistration' in activity
+      ? Boolean((activity as { requiresRegistration?: unknown }).requiresRegistration)
+      : activity.signup !== 'nao';
 
   return (
     <main>
-      <Hero title={a.name}>
-        <Link href="/atividades" className="back-link">← Todas as atividades</Link>
-        <div><span className="chip" style={{ background: '#fff', color: 'var(--blue-dark)', padding: '2px 12px' }}>{a.category}</span></div>
-      </Hero>
+      <Hero
+        eyebrow={activity.category || 'Atividade'}
+        title={activity.name}
+        subtitle={activity.description || undefined}
+      />
 
-      <div className="container" style={{ padding: '40px 24px 32px', display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <section className="card" style={{ borderRadius: 20, padding: 32 }}>
-          <h2 style={{ fontSize: 30, lineHeight: 1.2, fontWeight: 700, marginBottom: 12 }}>Sobre a atividade</h2>
-          <p style={{ maxWidth: 780, fontSize: 18, lineHeight: 1.6, color: '#2b3630' }}>{a.description}</p>
-        </section>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' }}>
-          <section className="card" style={{ flex: '1.2 1 420px', minWidth: 0 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 14 }}>Informações</h2>
-            <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {info.map((i) => (
-                <div key={i.label} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', paddingBottom: 12, borderBottom: '1px solid #eef3f0' }}>
-                  <dt style={{ flex: '0 0 190px', fontSize: 14, fontWeight: 600, color: 'var(--ink-2)' }}>{i.label}</dt>
-                  <dd style={{ flex: '1 1 200px', margin: 0 }}>{i.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className="card" style={{ flex: '1 1 320px', minWidth: 0, background: 'var(--cream)', borderColor: '#ECEBD0', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {!needs ? (
-              <>
-                <h2 style={{ fontSize: 20, fontWeight: 600 }}>Sem inscrição prévia</h2>
-                <p style={{ color: '#2b3630' }}>Não é preciso se inscrever para participar de {a.name}. Basta comparecer no dia e no horário indicados.</p>
-                <p className="status status-ok" style={{ fontWeight: 600 }}>Participação livre</p>
-              </>
-            ) : inscriptionsOpen ? (
-              <RegistrationForm activitySlug={a.slug} activityName={a.name} />
-            ) : (
-              <>
-                <h2 style={{ fontSize: 20, fontWeight: 600 }}>Inscrições encerradas</h2>
-                <p style={{ color: '#2b3630' }}>No momento esta atividade não está recebendo inscrições.</p>
-              </>
-            )}
-          </section>
+      <div
+        className="container"
+        style={{
+          maxWidth: 1040,
+          padding: '36px 16px 64px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 28,
+        }}
+      >
+        <div>
+          <Link href="/atividades" className="btn btn-ghost" style={{ fontSize: 13 }}>
+            ← Voltar para todas as atividades
+          </Link>
         </div>
 
         <section>
-          <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 14 }}>Outras atividades</h2>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {others.map((o) => (
-              <Link key={o.slug} href={`/atividades/${o.slug}`} className="chip chip-blue" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 18px', fontSize: 15, textDecoration: 'none' }}>
-                {o.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <section className="bg-cream" style={{ borderTop: '1px solid #ECEBD0' }}>
-        <div className="container" style={{ padding: '40px 24px 56px' }}>
-          <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 18 }}>Fotos da atividade</h2>
-          <div className="cards" style={{ gap: 16 }}>
-            {[a.tone, '#F6E8E2', '#E6E9F8'].map((c, i) => (
-              <figure key={i} style={{ flex: '1 1 260px', maxWidth: 380, margin: 0, background: '#fff', border: '1px solid #ECEBD0', borderRadius: 16, padding: 10 }}>
-                <PhotoPlaceholder tone={c} />
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 14px' }}>
+            Fotos da atividade
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: 16,
+            }}
+          >
+            {gallerySlots.map((photoSrc, idx) => (
+              <figure
+                key={`${idx}-${photoSrc ?? 'placeholder'}`}
+                className="card"
+                style={{ margin: 0, padding: 10, minWidth: 0 }}
+              >
+                <PhotoPlaceholder
+                  src={photoSrc}
+                  alt={`${activity.name} ${idx + 1}`}
+                  tone={activity.tone || '#E6E9F8'}
+                  height={200}
+                />
+                {idx === 0 && photoSrc && (
+                  <figcaption className="hint" style={{ fontSize: 12, marginTop: 8 }}>
+                    Foto de capa
+                  </figcaption>
+                )}
               </figure>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+
+        <section className="card" style={{ padding: 24 }}>
+          <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 14px' }}>
+            Informações gerais
+          </h2>
+          <dl
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: 14,
+              margin: 0,
+            }}
+          >
+            <div>
+              <dt className="hint" style={{ fontSize: 12, fontWeight: 600 }}>
+                Responsável
+              </dt>
+              <dd style={{ margin: '4px 0 0', fontWeight: 600 }}>
+                {activity.responsible || 'A definir'}
+              </dd>
+            </div>
+            <div>
+              <dt className="hint" style={{ fontSize: 12, fontWeight: 600 }}>
+                Local
+              </dt>
+              <dd style={{ margin: '4px 0 0', fontWeight: 600 }}>
+                {activity.place || 'A definir'}
+              </dd>
+            </div>
+            <div>
+              <dt className="hint" style={{ fontSize: 12, fontWeight: 600 }}>
+                Horário
+              </dt>
+              <dd style={{ margin: '4px 0 0', fontWeight: 600 }}>
+                {activity.start && activity.end
+                  ? `${activity.start} às ${activity.end}`
+                  : 'A confirmar'}
+              </dd>
+            </div>
+            <div>
+              <dt className="hint" style={{ fontSize: 12, fontWeight: 600 }}>
+                Público / Vagas
+              </dt>
+              <dd style={{ margin: '4px 0 0', fontWeight: 600 }}>
+                {activity.audience}
+                {activity.spots ? ` · ${activity.spots} vagas` : ''}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        {requiresRegistration && (
+          <section className="card" style={{ padding: 24 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 12px' }}>
+              Inscrição
+            </h2>
+            <RegistrationForm
+              activitySlug={activity.slug}
+              activityName={activity.name}
+            />
+          </section>
+        )}
+      </div>
     </main>
   );
 }

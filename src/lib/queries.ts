@@ -14,6 +14,41 @@ function parseDays(raw: unknown): Day[] {
   }
 }
 
+function parsePhotos(raw: unknown, fallbackUrl?: unknown): string[] {
+  const urls: string[] = [];
+
+  const pushUrl = (value: unknown) => {
+    if (typeof value === 'string') {
+      const clean = value.trim();
+      if (clean && !urls.includes(clean)) urls.push(clean);
+    } else if (value && typeof value === 'object' && 'url' in value) {
+      const u = (value as { url?: unknown }).url;
+      if (typeof u === 'string' && u.trim() && !urls.includes(u.trim())) {
+        urls.push(u.trim());
+      }
+    }
+  };
+
+  if (Array.isArray(raw)) {
+    raw.forEach(pushUrl);
+  } else if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown[];
+        if (Array.isArray(parsed)) parsed.forEach(pushUrl);
+      } catch {
+        pushUrl(trimmed);
+      }
+    } else {
+      pushUrl(trimmed);
+    }
+  }
+
+  pushUrl(fallbackUrl);
+  return urls;
+}
+
 export async function getActivitiesFromDb(): Promise<Activity[]> {
   const rows = await ormPublic.Activity.all();
   const list = Array.isArray(rows) ? rows : [];
@@ -21,25 +56,32 @@ export async function getActivitiesFromDb(): Promise<Activity[]> {
   return list
     .filter((r: Record<string, unknown>) => String(r.status ?? '') !== 'Inativa')
     .sort((a: Record<string, unknown>, b: Record<string, unknown>) => Number(a.id ?? 0) - Number(b.id ?? 0))
-    .map((r: Record<string, unknown>, idx: number) => ({
-      id: Number(r.id ?? idx + 1),
-      slug: String(r.slug ?? ''),
-      name: String(r.name ?? ''),
-      category: String(r.category ?? 'Outra') as Activity['category'],
-      description: String(r.description ?? ''),
-      days: parseDays(r.days),
-      start: String(r.start ?? ''),
-      end: String(r.end ?? ''),
-      place: String(r.place ?? ''),
-      responsible: String(r.responsible ?? 'A definir'),
-      email: String(r.email ?? ''),
-      spots: r.spots === null || r.spots === undefined ? '' : String(r.spots),
-      audience: String(r.audience ?? 'Todos os alunos'),
-      status: String(r.status ?? 'Inscrições abertas') as Activity['status'],
-      signup: r.signup === 'nao' ? 'nao' : 'sim',
-      photos: [],
-      tone: String(r.tone ?? '#E6E9F8'),
-    }));
+    .map((r: Record<string, unknown>, idx: number) => {
+      const photos = parsePhotos(
+        r.photos ?? r.images,
+        r.imageUrl ?? r.photoUrl ?? r.coverUrl
+      );
+
+      return {
+        id: Number(r.id ?? idx + 1),
+        slug: String(r.slug ?? ''),
+        name: String(r.name ?? ''),
+        category: String(r.category ?? 'Outra') as Activity['category'],
+        description: String(r.description ?? ''),
+        days: parseDays(r.days),
+        start: String(r.start ?? ''),
+        end: String(r.end ?? ''),
+        place: String(r.place ?? ''),
+        responsible: String(r.responsible ?? 'A definir'),
+        email: String(r.email ?? ''),
+        spots: r.spots === null || r.spots === undefined ? '' : String(r.spots),
+        audience: String(r.audience ?? 'Todos os alunos'),
+        status: String(r.status ?? 'Inscrições abertas') as Activity['status'],
+        signup: r.signup === 'nao' ? 'nao' : 'sim',
+        photos,
+        tone: String(r.tone ?? '#E6E9F8'),
+      };
+    });
 }
 
 export async function getActivityBySlugFromDb(slug: string): Promise<Activity | undefined> {
