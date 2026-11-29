@@ -1,8 +1,13 @@
+import { Pool } from 'pg';
 import { db } from '@/prisma/db';
 import type { Activity, Aviso, Day, GalleryPhoto, Inscricao, Monitoria } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ormPublic = (db as unknown as { orm: { public: Record<string, any> } }).orm.public;
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
 function parseDays(raw: unknown): Day[] {
   if (typeof raw !== 'string') return [];
@@ -50,16 +55,25 @@ function parsePhotos(raw: unknown, fallbackUrl?: unknown): string[] {
 }
 
 export async function getActivitiesFromDb(): Promise<Activity[]> {
-  const rows = await ormPublic.Activity.all();
-  const list = Array.isArray(rows) ? rows : [];
+  let list: Array<Record<string, unknown>> = [];
+
+  try {
+    const res = await pool.query<Record<string, unknown>>(
+      `SELECT * FROM "Activity" ORDER BY id ASC`
+    );
+    list = res.rows;
+  } catch {
+    const rows = await ormPublic.Activity.all();
+    list = Array.isArray(rows) ? rows : [];
+  }
 
   return list
-    .filter((r: Record<string, unknown>) => String(r.status ?? '') !== 'Inativa')
-    .sort((a: Record<string, unknown>, b: Record<string, unknown>) => Number(a.id ?? 0) - Number(b.id ?? 0))
-    .map((r: Record<string, unknown>, idx: number) => {
+    .filter((r) => String(r.status ?? '') !== 'Inativa')
+    .sort((a, b) => Number(a.id ?? 0) - Number(b.id ?? 0))
+    .map((r, idx) => {
       const photos = parsePhotos(
         r.photos ?? r.images,
-        r.imageUrl ?? r.photoUrl ?? r.coverUrl
+        r.imageUrl ?? r.image_url ?? r.photoUrl ?? r.coverUrl
       );
 
       return {
@@ -140,7 +154,7 @@ export async function getMonitoriasFromDb(): Promise<Monitoria[]> {
   return list
     .sort(
       (a: Record<string, unknown>, b: Record<string, unknown>) =>
-        String(a.year ?? '').localeCompare(String(b.year ?? '')) || Number(a.id ?? 0) - Number(b.id ?? 0)
+        String(a.year ?? '').localeCompare(String(b.year ?? '')) || Number(a.id ?? 0) - Number(a.id ?? 0)
     )
     .map((r: Record<string, unknown>, idx: number) => ({
       id: Number(r.id ?? idx + 1),
