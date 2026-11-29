@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Hero } from '@/components/Hero';
-import { ActivityCard, type ActivityCardData } from '@/components/ActivityCard';
+import { ActivitiesGrid } from '@/components/ActivitiesGrid';
+import type { ActivityItem } from '@/components/ActivityCard';
 import { getActivitiesFromDb } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AtividadesPage() {
-  const activities = (await getActivitiesFromDb()) as ActivityCardData[];
+  const activities = (await getActivitiesFromDb()) as ActivityItem[];
 
   return (
     <main>
@@ -19,30 +20,7 @@ export default async function AtividadesPage() {
         title="Todas as atividades"
         subtitle="Conheça as atividades ofertadas pelo campus!"
       />
-
-      <div
-        className="container"
-        style={{
-          padding: '36px 16px 64px',
-          maxWidth: 1120,
-        }}
-      >
-        {activities.length === 0 ? (
-          <p className="hint">Nenhuma atividade cadastrada no momento.</p>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 18,
-            }}
-          >
-            {activities.map((activity) => (
-              <ActivityCard key={activity.id} activity={activity} />
-            ))}
-          </div>
-        )}
-      </div>
+      <ActivitiesGrid activities={activities} />
     </main>
   );
 }

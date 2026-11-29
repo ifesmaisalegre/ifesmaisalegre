@@ -15,6 +15,8 @@ export type ActivityItem = {
   images?: Array<string | { url?: string | null }> | string | null;
 };
 
+export type ActivityCardData = ActivityItem;
+
 export function extractActivityPhotos(activity: ActivityItem): string[] {
   const urls: string[] = [];
 
