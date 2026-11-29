@@ -121,7 +121,7 @@ export function AdminActivities({
       });
 
       setMessage(
-        `${uploadedUrls.length} foto(s) anexada(s). A primeira da lista é a capa. Clique em "Salvar alterações" para gravar.`
+        `${uploadedUrls.length} foto(s) anexada(s). A primeira da lista é a capa. Clica em "Salvar alterações" para guardar.`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro no upload das fotos.');
@@ -171,30 +171,16 @@ export function AdminActivities({
     };
 
     try {
-      const endpoints = ['/api/atividades', '/api/docente/atividades'];
-      let saved = false;
-      let lastError = 'Não foi possível salvar a atividade.';
+      const res = await fetch('/api/docente/atividades', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
-      for (const url of endpoints) {
-        const res = await fetch(url, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
 
-        if (res.ok) {
-          saved = true;
-          break;
-        }
-
-        if (res.status !== 404 && res.status !== 405) {
-          const data = (await res.json().catch(() => ({}))) as { error?: string };
-          lastError = data.error ?? lastError;
-        }
-      }
-
-      if (!saved) {
-        throw new Error(lastError);
+      if (!res.ok) {
+        throw new Error(data.error ?? 'Não foi possível salvar a atividade.');
       }
 
       setActivities((prev) =>
@@ -216,10 +202,10 @@ export function AdminActivities({
         )
       );
 
-      setMessage(`Atividade "${updatedName}" salva com sucesso!`);
+      setMessage(`Atividade "${updatedName}" guardada com sucesso!`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao salvar alterações.');
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar a atividade.');
     } finally {
       setSaving(false);
     }
@@ -227,7 +213,6 @@ export function AdminActivities({
 
   return (
     <div className="container" style={{ padding: '24px 16px 64px', maxWidth: 1120 }}>
-      {/* Barra superior igual Gerenciar monitorias */}
       <div
         style={{
           display: 'flex',
@@ -252,7 +237,6 @@ export function AdminActivities({
         </Link>
       </div>
 
-      {/* Filtros e listagem/tabela de atividades */}
       <div className="card" style={{ padding: 20, marginBottom: 28 }}>
         <div
           style={{
@@ -366,7 +350,6 @@ export function AdminActivities({
         )}
       </div>
 
-      {/* Formulário de edição da atividade selecionada */}
       <div ref={editorRef} className="card" style={{ padding: 24 }}>
         <h2 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 16px' }}>
           {current ? `Editando: ${current.name}` : 'Editar atividade'}
@@ -452,7 +435,7 @@ export function AdminActivities({
             <div className="field">
               <label htmlFor="act-photos">Fotos da atividade (opcional)</label>
               <p className="hint" style={{ fontSize: 12, margin: '0 0 8px' }}>
-                Você pode escolher várias fotos de uma vez ou adicionar aos poucos. A primeira da lista é a capa. Sem fotos, o site mostra uma imagem padrão com o logo.
+                Podes escolher várias fotos de uma vez ou adicionar aos poucos. A primeira da lista é a capa. Sem fotos, o site mostra uma imagem padrão com o logo.
               </p>
               <input
                 id="act-photos"
@@ -518,7 +501,7 @@ export function AdminActivities({
               </div>
             )}
 
-            {uploading && <p className="hint">Enviando fotos...</p>}
+            {uploading && <p className="hint">A enviar fotos...</p>}
             {message && <p className="status">{message}</p>}
             {error && (
               <p role="alert" className="status status-err">
@@ -531,7 +514,7 @@ export function AdminActivities({
               className="btn btn-lg"
               disabled={uploading || saving}
             >
-              {saving ? 'Salvando...' : 'Salvar alterações'}
+              {saving ? 'A guardar...' : 'Salvar alterações'}
             </button>
           </form>
         )}
