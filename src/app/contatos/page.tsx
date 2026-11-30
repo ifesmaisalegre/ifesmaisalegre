@@ -1,94 +1,160 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Hero } from '@/components/Hero';
-import { DOCENTES, EMAIL_DOMAIN } from '@/data/docentes';
 
-const TONES = ['#E6E9F8', '#FDE9C8', '#DDF1E5', '#EBDDF3'];
-const SETORES = ['Todos', 'Professores', 'CGAC', 'DIREN', 'Coordenação', 'Secretaria', 'Outro'] as const;
-
-type ContatoItem = {
+type ContactItem = {
   id: string;
   name: string;
+  role: string;
+  subtitle: string;
   email: string;
-  setor: string;
-  cargo?: string | null;
-  telefone?: string | null;
+  category: 'CGP' | 'CGAC' | 'Professores';
+  tone: string;
 };
 
-const CONTATOS_SETORIAIS_PADRAO: ContatoItem[] = [
+const CONTACTS_DATA: ContactItem[] = [
+  // CGP – Coordenadoria de Gestão Pedagógica
   {
-    id: 'cgac-geral',
-    name: 'Coordenadoria Geral de Atenção aos Discentes (CGAC)',
-    email: `cgac.alegre@${EMAIL_DOMAIN}`,
-    setor: 'CGAC',
-    cargo: 'Atendimento estudantil e assistência',
+    id: 'cgp-flavia',
+    name: 'Flávia Pirovani Arial Bernardo',
+    role: 'CGP',
+    subtitle: 'Coordenadoria de Gestão Pedagógica',
+    email: 'flavia.bernardo@ifes.edu.br',
+    category: 'CGP',
+    tone: '#5F6DB5',
   },
   {
-    id: 'diren-geral',
-    name: 'Diretoria de Ensino (DIREN)',
-    email: `diren.alegre@${EMAIL_DOMAIN}`,
-    setor: 'DIREN',
-    cargo: 'Gestão acadêmica e ensino',
+    id: 'cgp-kenia',
+    name: 'Kênia Teixeira Passos Rangel',
+    role: 'CGP',
+    subtitle: 'Coordenadoria de Gestão Pedagógica',
+    email: 'ktrangel@ifes.edu.br',
+    category: 'CGP',
+    tone: '#5F6DB5',
+  },
+
+  // CGAC – Coordenadoria Geral de Assistência a Comunidade
+  {
+    id: 'cgac-rosana',
+    name: 'Rosana Carvalho Dias Valtão',
+    role: 'CGAC',
+    subtitle: 'Coordenadoria Geral de Assistência a Comunidade',
+    email: 'rosanad@ifes.edu.br',
+    category: 'CGAC',
+    tone: '#0F6B43',
+  },
+
+  // Professores
+  {
+    id: 'prof-adilson',
+    name: 'Adilson Silva Santos',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'adilsonsantos@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
   },
   {
-    id: 'coord-tii',
-    name: 'Coordenação de Cursos / Informática',
-    email: `informatica.alegre@${EMAIL_DOMAIN}`,
-    setor: 'Coordenação',
-    cargo: 'Coordenação acadêmica',
+    id: 'prof-aline',
+    name: 'Aline Prucoli de Souza',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'aline.prucoli@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-bernardo',
+    name: 'Bernardo Brunoro Dilem',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'bernardob@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-bruno',
+    name: 'Bruno de Lima Palhares',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'bruno.palhares@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-igor',
+    name: 'Igor de Oliveira Costa',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'igor.costa@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-cleziel',
+    name: 'Cleziel Franzoni da Costa',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'cleziel.costa@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-danilo',
+    name: 'Danilo Alves Lemos de Oliveira',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'daoliveira@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-jacyara',
+    name: 'Jacyara Conceição Rosa Mardgan',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'jacyara.mardgan@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
+  },
+  {
+    id: 'prof-vanair',
+    name: 'Vanair Curti do Nascimento',
+    role: 'Professor(a)',
+    subtitle: 'Docente · IFES Campus de Alegre',
+    email: 'vanaircurti@ifes.edu.br',
+    category: 'Professores',
+    tone: '#F47B20',
   },
 ];
 
+const FILTERS = ['Todos', 'CGP', 'CGAC', 'Professores'] as const;
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'IF';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function ContatosPage() {
-  const [setorAtivo, setSetorAtivo] = useState<string>('Todos');
-  const [contatosBanco, setContatosBanco] = useState<ContatoItem[]>([]);
+  const [selectedFilter, setSelectedFilter] = useState<(typeof FILTERS)[number]>('Todos');
+  const [search, setSearch] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    fetch('/api/docente/contatos', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data: { contatos?: Array<{ id: number; name: string; email: string; setor: string; cargo?: string | null; telefone?: string | null }> }) => {
-        if (!active || !Array.isArray(data.contatos)) return;
-        setContatosBanco(
-          data.contatos.map((c) => ({
-            id: `db-${c.id}`,
-            name: c.name,
-            email: c.email,
-            setor: c.setor || 'Professores',
-            cargo: c.cargo ?? null,
-            telefone: c.telefone ?? null,
-          }))
-        );
-      })
-      .catch(() => {
-        // mantém contatos padrão em caso de indisponibilidade
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const todosContatos = useMemo<ContatoItem[]>(() => {
-    const docentesPadrao: ContatoItem[] = DOCENTES.map((d, idx) => ({
-      id: `docente-${idx}-${d.emailUser}`,
-      name: d.name,
-      email: `${d.emailUser}@${EMAIL_DOMAIN}`,
-      setor: 'Professores',
-      cargo: 'Docente · IFES Campus de Alegre',
-    }));
-
-    const mapa = new Map<string, ContatoItem>();
-    for (const item of [...CONTATOS_SETORIAIS_PADRAO, ...docentesPadrao, ...contatosBanco]) {
-      mapa.set(item.email.trim().toLowerCase(), item);
-    }
-    return Array.from(mapa.values());
-  }, [contatosBanco]);
-
-  const contatosFiltrados = useMemo(() => {
-    if (setorAtivo === 'Todos') return todosContatos;
-    return todosContatos.filter((item) => item.setor.toLowerCase() === setorAtivo.toLowerCase());
-  }, [setorAtivo, todosContatos]);
+  const filteredContacts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return CONTACTS_DATA.filter((item) => {
+      const matchesFilter = selectedFilter === 'Todos' || item.category === selectedFilter;
+      const matchesQuery =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q);
+      return matchesFilter && matchesQuery;
+    });
+  }, [selectedFilter, search]);
 
   return (
     <main>
@@ -99,134 +165,138 @@ export default function ContatosPage() {
 
       <div className="container" style={{ padding: '32px 16px 64px', maxWidth: 1120 }}>
         <div
-          role="group"
-          aria-label="Filtrar contatos por setor"
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
             marginBottom: 24,
           }}
         >
-          {SETORES.map((setor) => {
-            const ativo = setorAtivo === setor;
-            return (
-              <button
-                key={setor}
-                type="button"
-                onClick={() => setSetorAtivo(setor)}
-                className={ativo ? 'btn' : 'btn btn-ghost'}
-                style={{
-                  padding: '8px 14px',
-                  fontSize: 13,
-                  borderRadius: 999,
-                }}
-              >
-                {setor}
-              </button>
-            );
-          })}
+          <div role="group" aria-label="Filtrar contatos" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {FILTERS.map((filter) => {
+              const active = selectedFilter === filter;
+              return (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setSelectedFilter(filter)}
+                  className={active ? 'btn' : 'btn btn-outline'}
+                  style={{ borderRadius: 999, padding: '8px 16px', fontSize: 13 }}
+                >
+                  {filter}
+                </button>
+              );
+            })}
+          </div>
+
+          <input
+            type="search"
+            className="input"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nome ou e-mail..."
+            aria-label="Buscar por nome ou e-mail"
+            style={{ maxWidth: 280, width: '100%' }}
+          />
         </div>
 
-        <ul
-          className="cards"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(265px, 1fr))',
-            gap: 16,
-            padding: 0,
-            margin: 0,
-            listStyle: 'none',
-          }}
-        >
-          {contatosFiltrados.map((item, i) => {
-            const parts = item.name.trim().split(/\s+/);
-            const initials =
-              parts.length > 1
-                ? `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`
-                : parts[0].slice(0, 2).toUpperCase();
-
-            return (
-              <li
-                key={item.id}
+        {filteredContacts.length === 0 ? (
+          <p className="hint">Nenhum contato encontrado com o filtro atual.</p>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+              gap: 18,
+            }}
+          >
+            {filteredContacts.map((contact) => (
+              <article
+                key={contact.id}
                 className="card"
                 style={{
-                  width: '100%',
-                  minWidth: 0,
-                  padding: '18px 16px',
+                  padding: 18,
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 14,
+                  minWidth: 0,
                 }}
               >
-                <span
-                  className="tile"
+                <div
                   aria-hidden="true"
                   style={{
-                    flex: '0 0 44px',
                     width: 44,
                     height: 44,
-                    borderRadius: '50%',
+                    borderRadius: 12,
+                    background: `${contact.tone}1A`,
+                    color: contact.tone,
+                    fontWeight: 700,
                     fontSize: 14,
-                    fontWeight: 600,
-                    background: TONES[i % TONES.length],
-                    display: 'inline-flex',
+                    display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  {initials}
-                </span>
+                  {getInitials(contact.name)}
+                </div>
 
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <span
+                  <div
                     style={{
-                      display: 'inline-block',
                       fontSize: 11,
                       fontWeight: 700,
-                      textTransform: 'uppercase',
                       letterSpacing: '0.04em',
-                      padding: '2px 8px',
-                      borderRadius: 999,
-                      marginBottom: 6,
-                      background: 'var(--surface-2, rgba(0,0,0,0.06))',
+                      textTransform: 'uppercase',
+                      color: contact.tone,
+                      marginBottom: 4,
                     }}
                   >
-                    {item.setor}
-                  </span>
+                    {contact.role}
+                  </div>
 
-                  <p style={{ fontWeight: 600, margin: '0 0 4px', overflowWrap: 'anywhere' }}>
-                    {item.name}
+                  <h2
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 700,
+                      margin: '0 0 4px',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {contact.name}
+                  </h2>
+
+                  <p
+                    className="hint"
+                    style={{
+                      fontSize: 12,
+                      margin: '0 0 10px',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {contact.subtitle}
                   </p>
 
-                  {item.cargo && (
-                    <p className="hint" style={{ fontSize: 12, margin: '0 0 6px', overflowWrap: 'anywhere' }}>
-                      {item.cargo}
-                    </p>
-                  )}
-
                   <a
-                    href={`mailto:${item.email}`}
+                    href={`mailto:${contact.email}`}
                     style={{
-                      display: 'block',
                       fontSize: 13,
+                      fontWeight: 600,
+                      color: '#0F6B43',
+                      textDecoration: 'none',
                       overflowWrap: 'anywhere',
-                      wordBreak: 'break-word',
+                      display: 'inline-block',
                     }}
                   >
-                    {item.email}
+                    {contact.email}
                   </a>
-
-                  {item.telefone && (
-                    <p className="hint" style={{ fontSize: 12, margin: '4px 0 0' }}>
-                      {item.telefone}
-                    </p>
-                  )}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </main>
   );
