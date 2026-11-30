@@ -15,9 +15,18 @@ const BENEFITS = [
 ];
 
 const QUOTES = [
-  { text: 'Acho que é uma excelente ideia, já que nós não somos informados geralmente sobre os clubes e monitorias de forma eficiente, além de que um site só pra isso seria muito melhor para se informar sobre. Eu particularmente usaria', author: 'Aitor Vride' },
-  { text: 'Eu acho q manter os alunos informados é importante, já que graças a nossa carga horária a gente não tem tempo pra ficar olhando isso, e tbm, normalmente, ninguém vem avisar sobre', author: 'Mita, sula' },
-  { text: 'Ah! É um trabalho muito interessante. É muito importante pois visa melhorar a interação entre os alunos e os professores e entre os próprio alunos mesmo. Além de divulgar eventos que comumente não são divulgados na escola.', author: 'Purple tato' },
+  {
+    text: 'A iniciativa é excelente, pois centraliza todas as informações que precisamos sobre os clubes, monitorias e eventos em um só lugar. Facilitou muito a nossa rotina acadêmica e nos aproxima das atividades da instituição.',
+    author: 'Tiago Moreno',
+  },
+  {
+    text: 'Manter os estudantes informados com eficiência é fundamental, especialmente com a nossa rotina corrida. Ter um canal direto como este nos ajuda a aproveitar melhor as oportunidades que a escola oferece e fortalece a nossa união.',
+    author: 'Sulamita Santos',
+  },
+  {
+    text: 'É um trabalho incrível que valoriza a convivência e a integração entre alunos e professores. Dá visibilidade a projetos e momentos importantes que muitas vezes acabavam passando despercebidos no dia a dia.',
+    author: 'Jonas Neto',
+  },
 ];
 
 export default async function HomePage() {
@@ -105,12 +114,23 @@ export default async function HomePage() {
             <Link href="/atividades" style={{ fontWeight: 600 }}>Ver todas as atividades</Link>
           </div>
           <div className="cards">
-            {featured.map((a) => (
-              <Link key={a.id} href={`/atividades/${a.slug}`} className="tile-card" style={{ flex: '1 1 240px', maxWidth: 'none', minWidth: 0 }}>
-                <div style={{ height: 150, background: a.tone }} />
-                <div style={{ padding: '14px 18px 16px', fontWeight: 600, overflowWrap: 'anywhere' }}>{a.name}</div>
-              </Link>
-            ))}
+            {featured.map((a) => {
+              const cover = Array.isArray(a.photos) && a.photos.length > 0 ? a.photos[0] : '';
+              return (
+                <Link key={a.id} href={`/atividades/${a.slug}`} className="tile-card" style={{ flex: '1 1 240px', maxWidth: 'none', minWidth: 0 }}>
+                  <div style={{ height: 150, background: a.tone, overflow: 'hidden' }}>
+                    {cover ? (
+                      <img
+                        src={cover}
+                        alt={a.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    ) : null}
+                  </div>
+                  <div style={{ padding: '14px 18px 16px', fontWeight: 600, overflowWrap: 'anywhere' }}>{a.name}</div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
